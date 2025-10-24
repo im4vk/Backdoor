@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # Victim - Vulnerable Web Application with backdoors
+  victim-app:
+    build: ./victim-app
+    container_name: backdoor-victim
+    hostname: victim-app
+    networks:
+      backdoor-net:
+        ipv4_address: 172.25.0.10
+    ports:
+      - "8080:80"
+    volumes:
+      - victim-logs:/var/log/apache2
+    environment:
+      - APACHE_RUN_USER=www-data
+      - APACHE_RUN_GROUP=www-data
+    restart: unless-stopped
+
+  # Attacker - Exploitation tools and scripts
+  attacker-tools:
+    build: ./attacker-tools
+    container_name: backdoor-attacker
+    hostname: attacker-tools
+    networks:
+      backdoor-net:
+        ipv4_address: 172.25.0.20
+    environment:
+      - TARGET_HOST=victim-app
+      - TARGET_PORT=80
+    stdin_open: true
+    tty: true
+    depends_on:
+      - victim-app
+    restart: unless-stopped
+
+  # Monitoring - Network and log monitoring dashboard
+  monitoring:
+    build: ./monitoring
+    container_name: backdoor-monitoring
+    hostname: monitoring
+    networks:
+      backdoor-net:
+        ipv4_address: 172.25.0.30
+    ports:
+      - "9090:9090"
+    volumes:
+      - victim-logs:/logs:ro
+    environment:
+      - FLASK_ENV=development
+    depends_on:
+      - victim-app
+    restart: unless-stopped
+
+networks:
+  backdoor-net:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.25.0.0/16
+
+volumes:
+  victim-logs:
+    driver: local
+
